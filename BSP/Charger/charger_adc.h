@@ -3,6 +3,8 @@
 
 #include "adc.h"
 
+extern uint16_t charger_adc_dma_buf[6];
+
 #ifndef CHARGER_ADC_VREF_V
 #define CHARGER_ADC_VREF_V 3.3f
 #endif

@@ -18,14 +18,20 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "cmsis_os.h"
 #include "adc.h"
+#include "dma.h"
 #include "i2c.h"
+#include "tim.h"
+#include "usart.h"
 #include "gpio.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "driver_ssd1309_basic.h"
 #include "dart_charger.h"
+#include "charger_adc.h"
+#include "USER_RC.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -51,6 +57,7 @@
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
+void MX_FREERTOS_Init(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
@@ -89,46 +96,52 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
+  MX_DMA_Init();
   MX_I2C1_Init();
   MX_ADC1_Init();
+  MX_USART1_UART_Init();
+  MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
 
-  volatile uint8_t oled_i2c_address = 0U;
-  for (uint8_t address = 0x08U; address < 0x78U; ++address)
-  {
-    if (HAL_I2C_IsDeviceReady(&hi2c1, (uint16_t)(address << 1U), 3U, 10U) == HAL_OK)
-    {
-      oled_i2c_address = address;
-      break;
-    }
-  }
+  // const uint8_t oled_i2c_address = 0x78;
+  // if (HAL_I2C_IsDeviceReady(&hi2c1, oled_i2c_address, 3, 10) != HAL_OK)
+  // {
+  //   Error_Handler();
+  // }
 
-  if (oled_i2c_address != 0x3CU && oled_i2c_address != 0x3DU)
-  {
-    Error_Handler();
-  }
+  // /* OLED module uses I2C only; reset callbacks are intentionally no-ops. */
+  // if (ssd1309_basic_init(SSD1309_INTERFACE_IIC, SSD1309_ADDR_SA0_1) != 0)
+  // {
+  //   Error_Handler();
+  // }
+  // char oled_text[] = "Dart Charger";
+  // if (ssd1309_basic_string(0, 0, oled_text, 12, 1, SSD1309_FONT_12) != 0)
+  // {
+  //   Error_Handler();
+  // }
+  DartCharger_Init();
+  RC_Init();
+  // TIM2 CH3��50 kHz��50%ռ�ձ�
+  HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_3);
 
-  /* OLED module uses I2C only; reset callbacks are intentionally no-ops. */
-  if (ssd1309_basic_init(SSD1309_INTERFACE_IIC,
-                         oled_i2c_address == 0x3DU ? SSD1309_ADDR_SA0_1 : SSD1309_ADDR_SA0_0) != 0)
-  {
-    Error_Handler();
-  }
-  char oled_text[] = "Dart Charger";
-  if (ssd1309_basic_string(0, 0, oled_text, 12, 1, SSD1309_FONT_12) != 0)
-  {
-    Error_Handler();
-  }
-  // DartCharger_Init();
-
+  // 50% duty
+  __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_3, 640);
   /* USER CODE END 2 */
+
+  /* Call init function for freertos objects (in cmsis_os2.c) */
+  MX_FREERTOS_Init();
+
+  /* Start scheduler */
+  osKernelStart();
+
+  /* We should never get here as control is now taken by the scheduler */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    // DartCharger_Update();
-    // HAL_Delay(20U);
+    DartCharger_Update();
+    HAL_Delay(10);
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -148,7 +161,7 @@ void SystemClock_Config(void)
   /** Configure the main internal regulator output voltage
   */
   __HAL_RCC_PWR_CLK_ENABLE();
-  __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE1);
+  __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE3);
 
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
@@ -159,18 +172,11 @@ void SystemClock_Config(void)
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
   RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSI;
   RCC_OscInitStruct.PLL.PLLM = 8;
-  RCC_OscInitStruct.PLL.PLLN = 180;
+  RCC_OscInitStruct.PLL.PLLN = 64;
   RCC_OscInitStruct.PLL.PLLP = RCC_PLLP_DIV2;
   RCC_OscInitStruct.PLL.PLLQ = 2;
   RCC_OscInitStruct.PLL.PLLR = 2;
   if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
-  {
-    Error_Handler();
-  }
-
-  /** Activate the Over-Drive mode
-  */
-  if (HAL_PWREx_EnableOverDrive() != HAL_OK)
   {
     Error_Handler();
   }
@@ -181,10 +187,10 @@ void SystemClock_Config(void)
                               |RCC_CLOCKTYPE_PCLK1|RCC_CLOCKTYPE_PCLK2;
   RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_PLLCLK;
   RCC_ClkInitStruct.AHBCLKDivider = RCC_SYSCLK_DIV1;
-  RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV4;
+  RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV2;
   RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV2;
 
-  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_5) != HAL_OK)
+  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_2) != HAL_OK)
   {
     Error_Handler();
   }
@@ -193,6 +199,28 @@ void SystemClock_Config(void)
 /* USER CODE BEGIN 4 */
 
 /* USER CODE END 4 */
+
+/**
+  * @brief  Period elapsed callback in non blocking mode
+  * @note   This function is called  when TIM7 interrupt took place, inside
+  * HAL_TIM_IRQHandler(). It makes a direct call to HAL_IncTick() to increment
+  * a global variable "uwTick" used as application time base.
+  * @param  htim : TIM handle
+  * @retval None
+  */
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+  /* USER CODE BEGIN Callback 0 */
+
+  /* USER CODE END Callback 0 */
+  if (htim->Instance == TIM7)
+  {
+    HAL_IncTick();
+  }
+  /* USER CODE BEGIN Callback 1 */
+
+  /* USER CODE END Callback 1 */
+}
 
 /**
   * @brief  This function is executed in case of error occurrence.

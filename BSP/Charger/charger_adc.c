@@ -1,5 +1,7 @@
 #include "charger_adc.h"
 
+uint16_t charger_adc_dma_buf[6];
+
 static const uint32_t channels[] = {
     /* DART1=PA5，DART2=PA4，DART3=PA0，DART4=PA1，VBUS=PA2，5V=PA3。 */
     ADC_CHANNEL_5,
@@ -41,12 +43,11 @@ void ChargerAdc_ReadRaw(ChargerAdcChannel channel, uint32_t *raw)
 
 static void read_scaled(ChargerAdcChannel channel, uint32_t multiplier, float *voltage_v)
 {
-    uint32_t raw = 0;
     if (voltage_v == NULL) {
         return;
     }
 
-    ChargerAdc_ReadRaw(channel, &raw);
+    uint32_t raw = charger_adc_dma_buf[channel];
     /* 先将 ADC 数值换算为引脚电压，再还原分压倍率得到实际伏特值。 */
     *voltage_v = ((float)raw * CHARGER_ADC_VREF_V * (float)multiplier) / 4095.0f;
 }
