@@ -18,6 +18,10 @@ typedef struct {
     uint8_t full;            /* 电池达到 4.15 V，停止充电 */
     float voltage_v;         /* 最近一次采集到的飞镖电池电压 */
     uint32_t detect_tick;    /* 首次检测到飞镖时的系统 tick */
+    float accel_threshold;
+    float pid_kp;
+    float pid_ki;
+    float pid_kd;
 } Dart;
 
 extern Dart Darts[DART_COUNT];

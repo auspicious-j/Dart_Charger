@@ -102,28 +102,11 @@ int main(void)
   MX_USART1_UART_Init();
   MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
-
-  // const uint8_t oled_i2c_address = 0x78;
-  // if (HAL_I2C_IsDeviceReady(&hi2c1, oled_i2c_address, 3, 10) != HAL_OK)
-  // {
-  //   Error_Handler();
-  // }
-
-  // /* OLED module uses I2C only; reset callbacks are intentionally no-ops. */
-  // if (ssd1309_basic_init(SSD1309_INTERFACE_IIC, SSD1309_ADDR_SA0_1) != 0)
-  // {
-  //   Error_Handler();
-  // }
-  // char oled_text[] = "Dart Charger";
-  // if (ssd1309_basic_string(0, 0, oled_text, 12, 1, SSD1309_FONT_12) != 0)
-  // {
-  //   Error_Handler();
-  // }
+  ssd1309_basic_init(SSD1309_INTERFACE_IIC, SSD1309_ADDR_SA0_0);
   DartCharger_Init();
   RC_Init();
   // TIM2 CH3��50 kHz��50%ռ�ձ�
   HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_3);
-
   // 50% duty
   __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_3, 640);
   /* USER CODE END 2 */

@@ -1,5 +1,6 @@
 #include "dart_charger.h"
 #include "charger_adc.h"
+#include "cmsis_os.h"
 
 float vbus_v = 0.0f;
 Dart Darts[DART_COUNT];
@@ -55,6 +56,10 @@ void DartCharger_Init(void)
         Darts[i].en_enabled = 0;
         Darts[i].full = 0;
         Darts[i].voltage_v = 0.0f;
+        Darts[i].accel_threshold = 1.0f;
+        Darts[i].pid_kp = 1.0f;
+        Darts[i].pid_ki = 0.0f;
+        Darts[i].pid_kd = 0.0f;
         Darts[i].detect_tick = 0;
         set_mos(i, GPIO_PIN_RESET);
         set_en(i, GPIO_PIN_RESET);
@@ -126,3 +131,14 @@ void DartCharger_Update(void)
     HAL_GPIO_WritePin(POWER_5V_EN_GPIO_Port, POWER_5V_EN_Pin,
                       any_charging != 0 ? GPIO_PIN_SET : GPIO_PIN_RESET);
 }
+
+void OS_ChargeCallback(void const * argument)
+{
+    for (;;)
+    {
+        DartCharger_Update();
+        osDelay(10);
+    }
+
+}
+

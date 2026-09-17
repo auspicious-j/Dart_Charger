@@ -89,12 +89,7 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 {
     if (huart != &huart1)
         return;
-
-    HAL_UARTEx_ReceiveToIdle_DMA(
-        &huart1,
-        usart1RxBuf,
-        sizeof(usart1RxBuf));
-
+    HAL_UARTEx_ReceiveToIdle_DMA(&huart1,usart1RxBuf,sizeof(usart1RxBuf));
     __HAL_DMA_DISABLE_IT(&hdma_usart1_rx, DMA_IT_HT);
 }
 

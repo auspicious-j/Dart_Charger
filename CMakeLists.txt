@@ -50,6 +50,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     UserDrivers/SSD1309/driver_ssd1309.c
     UserDrivers/SSD1309/driver_ssd1309_basic.c
     Application/dart_charger.c
+    Application/charger_ui.c
 )
 
 # Add include paths
