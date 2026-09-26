@@ -101,13 +101,13 @@ int main(void)
   MX_ADC1_Init();
   MX_USART1_UART_Init();
   MX_TIM2_Init();
+  MX_USART3_UART_Init();
   /* USER CODE BEGIN 2 */
+  // (void)ChargerAdc_Start();
   ssd1309_basic_init(SSD1309_INTERFACE_IIC, SSD1309_ADDR_SA0_0);
   DartCharger_Init();
   RC_Init();
-  // TIM2 CH3��50 kHz��50%ռ�ձ�
   HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_3);
-  // 50% duty
   __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_3, 640);
   /* USER CODE END 2 */
 
@@ -123,8 +123,6 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    DartCharger_Update();
-    HAL_Delay(10);
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */

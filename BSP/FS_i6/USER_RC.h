@@ -10,24 +10,24 @@
  * 11-bit receiver values (typically about 172..1811). */
 typedef struct
 {
+    /* 原始通道数组 */
+    int16_t ch[16];
+
     /* 摇杆通道 */
     int16_t ch1;
     int16_t ch2;
     int16_t ch3;
     int16_t ch4;
 
-    /* 旋钮通道 */
-    int16_t ch5;
-    int16_t ch6;
-
     /* 开关通道 */
-    int16_t ch7;
-    int16_t ch8;
-    int16_t ch9;
-    int16_t ch10;
+    uint8_t SWA;
+    uint8_t SWB;
+    uint8_t SWC;
+    uint8_t SWD;
 
-    /* 原始通道数组 */
-    int16_t ch[16];
+    /* 旋钮通道 */
+    int16_t VRA;
+    int16_t VRB;
 
     /* 接收状态 */
     uint8_t lost;

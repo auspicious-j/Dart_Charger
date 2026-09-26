@@ -86,8 +86,8 @@ void DartCharger_Update(void)
             Darts[i].en_enabled = 0;
             Darts[i].full = 0;
             Darts[i].detect_tick = 0;
-            // set_mos(i, GPIO_PIN_RESET);
-            // set_en(i, GPIO_PIN_RESET);
+            set_mos(i, GPIO_PIN_RESET);
+            set_en(i, GPIO_PIN_RESET);
             continue;
         }
 
@@ -107,8 +107,8 @@ void DartCharger_Update(void)
             Darts[i].charging = 1;
             Darts[i].mos_enabled = 1;
             Darts[i].en_enabled = 1;
-            //set_mos(i, GPIO_PIN_SET);
-            //set_en(i, GPIO_PIN_SET);
+            set_mos(i, GPIO_PIN_SET);
+            set_en(i, GPIO_PIN_SET);
         }
         /* 当前通道达到充满电压后停止充电。 */
         if (Darts[i].charging != 0) {
@@ -117,16 +117,14 @@ void DartCharger_Update(void)
                 Darts[i].mos_enabled = 0;
                 Darts[i].en_enabled = 0;
                 Darts[i].full = 1;
-                // set_mos(i, GPIO_PIN_RESET);
-                // set_en(i, GPIO_PIN_RESET);
+                set_mos(i, GPIO_PIN_RESET);
+                set_en(i, GPIO_PIN_RESET);
             } 
             else {
                 any_charging = 1;
             }
         }
     }
-    set_mos(0, GPIO_PIN_SET);
-    set_en(0, GPIO_PIN_SET);
     /* 只要还有一路飞镖充电，就保持共用的 5 V DC-DC 使能。 */
     HAL_GPIO_WritePin(POWER_5V_EN_GPIO_Port, POWER_5V_EN_Pin,
                       any_charging != 0 ? GPIO_PIN_SET : GPIO_PIN_RESET);
@@ -139,6 +137,4 @@ void OS_ChargeCallback(void const * argument)
         DartCharger_Update();
         osDelay(10);
     }
-
 }
-

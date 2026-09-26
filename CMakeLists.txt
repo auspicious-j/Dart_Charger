@@ -49,8 +49,10 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     BSP/FS_i6/USER_RC.c
     UserDrivers/SSD1309/driver_ssd1309.c
     UserDrivers/SSD1309/driver_ssd1309_basic.c
-    Application/dart_charger.c
-    Application/charger_ui.c
+    Application/Dart_charger/dart_charger.c
+    Application/Charger_ui/charger_ui.c
+    Application/Charger_ui/charger_ui_navigation.c
+    Application/Charger_ui/charger_ui_para.c
 )
 
 # Add include paths
@@ -60,7 +62,8 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     BSP/Charger
     BSP/FS_i6
     UserDrivers/SSD1309
-    Application
+    Application/Charger_ui
+    Application/Dart_charger
 )
 
 # Add project symbols (macros)

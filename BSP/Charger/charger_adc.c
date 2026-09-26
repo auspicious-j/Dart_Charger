@@ -1,6 +1,7 @@
 #include "charger_adc.h"
 
-uint16_t charger_adc_dma_buf[6];
+volatile uint16_t charger_adc_dma_buf[6];
+static uint8_t adc_dma_ready;
 
 static const uint32_t channels[] = {
     /* DART1=PA5，DART2=PA4，DART3=PA0，DART4=PA1，VBUS=PA2，5V=PA3。 */
@@ -11,6 +12,27 @@ static const uint32_t channels[] = {
     ADC_CHANNEL_2,
     ADC_CHANNEL_3
 };
+
+uint8_t ChargerAdc_Start(void)
+{
+    if (adc_dma_ready != 0) return 0;
+
+    /* 先清空旧数据，避免启动失败时使用上一次残留值。 */
+    for (uint8_t i = 0; i < 6; ++i) charger_adc_dma_buf[i] = 0;
+    if (HAL_ADC_Start_DMA(&hadc1, (uint32_t *)charger_adc_dma_buf, 6) != HAL_OK) {
+        (void)HAL_ADC_Stop_DMA(&hadc1);
+        (void)HAL_ADC_Stop(&hadc1);
+        adc_dma_ready = 0;
+        return 1;
+    }
+
+    /* 循环采样不需要半传输回调，只保留传输完成和错误处理。 */
+    if (hadc1.DMA_Handle != NULL) {
+        __HAL_DMA_DISABLE_IT(hadc1.DMA_Handle, DMA_IT_HT);
+    }
+    adc_dma_ready = 1;
+    return 0;
+}
 
 void ChargerAdc_ReadRaw(ChargerAdcChannel channel, uint32_t *raw)
 {
@@ -47,7 +69,14 @@ static void read_scaled(ChargerAdcChannel channel, uint32_t multiplier, float *v
         return;
     }
 
-    uint32_t raw = charger_adc_dma_buf[channel];
+    uint32_t raw;
+
+    if (adc_dma_ready != 0) {
+        raw = charger_adc_dma_buf[channel];
+    } else {
+        /* DMA 不可用时退回单次轮询，保证充电控制仍然可工作。 */
+        ChargerAdc_ReadRaw(channel, &raw);
+    }
     /* 先将 ADC 数值换算为引脚电压，再还原分压倍率得到实际伏特值。 */
     *voltage_v = ((float)raw * CHARGER_ADC_VREF_V * (float)multiplier) / 4095.0f;
 }

@@ -35,6 +35,7 @@
  */
 
 #include "driver_ssd1309_basic.h"
+#include <string.h>
 
 static ssd1309_handle_t gs_handle;        /**< ssd1309 handle */
 
@@ -406,6 +407,13 @@ uint8_t ssd1309_basic_clear(void)
     return 0;
 }
 
+uint8_t ssd1309_basic_clear_no_update(void)
+{
+    if (gs_handle.inited != 1) return 1U;
+    (void)memset(gs_handle.gram, 0, sizeof(gs_handle.gram));
+    return 0U;
+}
+
 /**
  * @brief     basic example write a point
  * @param[in] x coordinate x
@@ -469,22 +477,18 @@ uint8_t ssd1309_basic_read_point(uint8_t x, uint8_t y, uint8_t *data)
  */
 uint8_t ssd1309_basic_string(uint8_t x, uint8_t y, char *str, uint16_t len, uint8_t color, ssd1309_font_t font)
 {
-    uint8_t res;
-    
-    /* write string in gram */
-    res = ssd1309_gram_write_string(&gs_handle, x, y, str, len, color, font);
-    if (res != 0)
-    {
-        return 1;
-    }
-    
-    /* update gram */
-    if (ssd1309_gram_update(&gs_handle) != 0)
-    {
-        return 1;
-    }
-    
-    return 0;
+    if (ssd1309_basic_string_no_update(x, y, str, len, color, font) != 0) return 1;
+    return ssd1309_basic_update();
+}
+
+uint8_t ssd1309_basic_string_no_update(uint8_t x, uint8_t y, char *str, uint16_t len, uint8_t color, ssd1309_font_t font)
+{
+    return ssd1309_gram_write_string(&gs_handle, x, y, str, len, color, font) == 0 ? 0U : 1U;
+}
+
+uint8_t ssd1309_basic_update(void)
+{
+    return ssd1309_gram_update(&gs_handle) == 0 ? 0U : 1U;
 }
 
 /**

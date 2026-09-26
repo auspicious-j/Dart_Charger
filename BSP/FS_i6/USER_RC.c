@@ -17,8 +17,8 @@ void RC_Init()
 
 SwitchState SBUS_SwitchState(int16_t ch)
 {
-    if (ch > 1500)       return SWITCH_UP;
-    else if (ch < 500) return SWITCH_DOWN;
+    if (ch > 1500)       return SWITCH_DOWN;
+    else if (ch < 500) return SWITCH_UP;
     else                return SWITCH_MID;
 }
 float DeadZone(float x, float zone)
@@ -55,16 +55,20 @@ void FSi6_ParseSBUS(uint8_t *buff, FSi6_RC_t *rc)
     rc->ch[15] = ((buff[21] >> 5 | buff[22] << 3) & 0x07FF);
 
     /* 常用通道映射 */
-    rc->ch1 = rc->ch[0];
-    rc->ch2 = rc->ch[1];
-    rc->ch3 = rc->ch[2];
-    rc->ch4 = rc->ch[3];
-    rc->ch5 = rc->ch[4];
-    rc->ch6 = rc->ch[5];
-    rc->ch7 = rc->ch[6];
-    rc->ch8 = rc->ch[7];
-    rc->ch9 = rc->ch[8];
-    rc->ch10 = rc->ch[9];
+	rc->ch1 = rc->ch[0] - 1024; //右横		
+	rc->ch2 = rc->ch[1] - 1024; //右竖
+	rc->ch3 = rc->ch[2] - 1024; //左竖
+	rc->ch4	= rc->ch[3] - 1024; //左横
+	rc->ch1 = DeadZone(rc->ch1,10);
+	rc->ch2 = DeadZone(rc->ch2,10);
+	rc->ch3 = DeadZone(rc->ch3,10);
+	rc->ch4 = DeadZone(rc->ch4,10);
+    rc->SWA  = SBUS_SwitchState(rc->ch[4]);
+    rc->SWB = SBUS_SwitchState(rc->ch[5]);
+    rc->SWC = SBUS_SwitchState(rc->ch[6]);
+    rc->SWD = SBUS_SwitchState(rc->ch[7]);
+    rc->VRA = rc->ch[8] - 240;
+    rc->VRB = rc->ch[9] - 240;
     /* SBUS 状态标志 */
     rc->lost = (buff[23] & (1 << 2)) ? 1 : 0;
     rc->failsafe = (buff[23] & (1 << 3)) ? 1 : 0;

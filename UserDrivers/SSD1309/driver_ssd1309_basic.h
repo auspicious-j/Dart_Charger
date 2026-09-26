@@ -121,6 +121,7 @@ uint8_t ssd1309_basic_display_off(void);
  * @note   none
  */
 uint8_t ssd1309_basic_clear(void);
+uint8_t ssd1309_basic_clear_no_update(void);
 
 /**
  * @brief     basic example write a point
@@ -160,6 +161,12 @@ uint8_t ssd1309_basic_read_point(uint8_t x, uint8_t y, uint8_t *data);
  * @note      none
  */
 uint8_t ssd1309_basic_string(uint8_t x, uint8_t y, char *str, uint16_t len, uint8_t color, ssd1309_font_t font);
+
+/* 只写入显示 RAM，不立即传输整帧数据。 */
+uint8_t ssd1309_basic_string_no_update(uint8_t x, uint8_t y, char *str, uint16_t len, uint8_t color, ssd1309_font_t font);
+
+/* 将当前显示 RAM 传输到 OLED 控制器。 */
+uint8_t ssd1309_basic_update(void);
 
 /**
  * @brief     basic example fill a rectangle

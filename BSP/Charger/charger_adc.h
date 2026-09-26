@@ -3,7 +3,11 @@
 
 #include "adc.h"
 
-extern uint16_t charger_adc_dma_buf[6];
+extern volatile uint16_t charger_adc_dma_buf[6];
+
+/* 启动 ADC 循环 DMA。返回 0 表示成功，返回 1 表示失败。 */
+uint8_t ChargerAdc_Start(void);
+
 
 #ifndef CHARGER_ADC_VREF_V
 #define CHARGER_ADC_VREF_V 3.3f
