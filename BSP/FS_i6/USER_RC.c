@@ -1,6 +1,7 @@
 #include "USER_RC.h"
 #include "usart.h"
 #include "cmsis_os.h"
+#include "charger_ui_para.h"
 
 
 uint8_t usart1RxBuf[25];
@@ -91,6 +92,10 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 {
+    if (huart == &huart3) {
+        UiPara_UartRestartReceive();
+        return;
+    }
     if (huart != &huart1)
         return;
     HAL_UARTEx_ReceiveToIdle_DMA(&huart1,usart1RxBuf,sizeof(usart1RxBuf));

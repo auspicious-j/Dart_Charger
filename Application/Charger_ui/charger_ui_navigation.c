@@ -41,7 +41,7 @@ void UiNavigation_Update(UiState *state, const FSi6_RC_t *rc)
         if (state->page == UI_PAGE_OVERVIEW) {
             if (zone > 0 && state->selected_dart > 0) --state->selected_dart;
             if (zone < 0 && state->selected_dart < UI_DART_COUNT - 1) ++state->selected_dart;
-        } else {
+        } else if (rc->SWD != SWITCH_DOWN) {
             if (zone > 0) UiPidEditor_SelectPrevious(&state->editor);
             if (zone < 0) UiPidEditor_SelectNext(&state->editor);
         }

@@ -26,6 +26,16 @@ typedef enum {
     UI_PID_RESULT_FAILED
 } UiPidResult;
 
+/* 飞镖参数同步状态。 */
+typedef enum {
+    UI_PARA_IDLE = 0,
+    UI_PARA_READING,
+    UI_PARA_READY,
+    UI_PARA_WRITING,
+    UI_PARA_VERIFYING,
+    UI_PARA_ERROR
+} UiParaState;
+
 typedef struct {
     UiPidParams draft;
     uint8_t dart_id;
@@ -36,6 +46,7 @@ typedef struct {
     int8_t ch2_zone;
     uint8_t digit_position;
     uint8_t dirty;
+    uint8_t locked;
     UiPidResult result;
 } UiPidEditor;
 
@@ -53,7 +64,24 @@ uint8_t Dart_SetAddress(uint8_t dart_id);
 
 /* 设置 ADD0/ADD1，并打包、发送 PID 与加速度阈值参数帧。 */
 uint8_t Pid_SendParams(uint8_t dart_id, const UiPidParams *params);
+/* 打包 11 字节发送帧；dart_id 仅用于编号合法性检查，不写入帧中。 */
 uint16_t Pid_PackParams(uint8_t dart_id, const UiPidParams *params,
                         uint8_t *frame, uint16_t capacity);
+
+/* 参数读取、写入和回读校验接口。 */
+void UiPara_Init(void);
+void UiPara_Process(void);
+UiParaState UiPara_GetState(void);
+uint8_t UiPara_GetDart(void);
+uint8_t UiPara_RequestRead(uint8_t dart_id);
+uint8_t UiPara_StartWrite(uint8_t dart_id, const UiPidParams *params);
+uint8_t UiPara_TakeParams(uint8_t dart_id, UiPidParams *params);
+const char *UiPara_StateText(UiParaState state);
+void UiPara_UartRestartReceive(void);
+
+/* 编辑器状态同步和安全锁接口。 */
+void UiPidEditor_Lock(UiPidEditor *editor);
+void UiPidEditor_Sync(UiPidEditor *editor, const UiPidParams *params,
+                      UiPidResult result);
 
 #endif

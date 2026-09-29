@@ -77,6 +77,14 @@ void Error_Handler(void);
 #define EN_2_GPIO_Port GPIOB
 #define EN_1_Pin GPIO_PIN_1
 #define EN_1_GPIO_Port GPIOB
+#define DECT_4_Pin GPIO_PIN_12
+#define DECT_4_GPIO_Port GPIOB
+#define DECT_3_Pin GPIO_PIN_13
+#define DECT_3_GPIO_Port GPIOB
+#define DECT_2_Pin GPIO_PIN_14
+#define DECT_2_GPIO_Port GPIOB
+#define DECT_1_Pin GPIO_PIN_15
+#define DECT_1_GPIO_Port GPIOB
 #define ADD1_Pin GPIO_PIN_9
 #define ADD1_GPIO_Port GPIOC
 #define ADD0_Pin GPIO_PIN_8

@@ -2,6 +2,7 @@
 #include "main.h"
 #include "usart.h"
 #include <math.h>
+#include <string.h>
 
 /* 参数编辑摇杆阈值。 */
 #define PID_EDIT_LOW (-400)          /* CH2 低于此值时减少参数。 */
@@ -25,17 +26,38 @@
 #define PID_ACCEL_MAX 20.0f
 #define PID_ACCEL_STEP 0.1f
 
-/* USART3 协议常量：08 | CMD | ADD | Kp | Ki | Kd | Accel | XOR | 80。 */
+/* USART3 收发格式：08 | CMD | Kp | Ki | Kd | Accel | 80。
+ * 收发均无校验字节；参数仍为放大 100 倍的有符号双字节大端数。
+ */
 #define PID_FRAME_HEAD 0x08
 #define PID_FRAME_TAIL 0x80
-#define PID_CMD_SET_PARAMS 0x01
-#define PID_FRAME_SIZE 13
-#define PID_XOR_OFFSET 1
-#define PID_XOR_LENGTH 10
-#define PID_VALUE_SCALE 100.0f
-#define PID_VALUE_MIN -327.68f
-#define PID_VALUE_MAX 327.67f
-#define PID_UART_TIMEOUT_MS 20
+#define PID_CMD_SET_PARAMS 0x01       /* 写入参数命令。 */
+#define PID_CMD_READ_PARAMS 0x02      /* 读取参数命令。 */
+#define PID_TX_FRAME_SIZE 11          /* 发送帧长度，不包含地址和校验字节。 */
+#define PID_RX_FRAME_SIZE 11          /* 接收帧长度，不包含地址和校验字节。 */
+#define PID_VALUE_SCALE 100.0f        /* 浮点参数转定点整数的倍率。 */
+#define PID_VALUE_MIN -327.68f        /* 协议定点数的最小可表示值。 */
+#define PID_VALUE_MAX 327.67f         /* 协议定点数的最大可表示值。 */
+#define PID_UART_TIMEOUT_MS 20        /* 单次 UART 发送超时时间。 */
+#define PID_RESPONSE_TIMEOUT_MS 120   /* 等待飞镖应答的超时时间。 */
+#define PID_MAX_RETRY 2               /* 单次操作的最大重试次数。 */
+
+typedef struct {
+    volatile uint8_t frame_ready;
+    volatile uint8_t rx_byte;
+    uint8_t frame[PID_RX_FRAME_SIZE];
+    uint8_t assembling[PID_RX_FRAME_SIZE];
+    uint8_t assembling_length;
+    UiParaState state;
+    uint8_t dart_id;
+    uint8_t retry_count;
+    uint32_t deadline;
+    UiPidParams expected;
+    UiPidParams latest;
+    uint8_t latest_valid;
+} UiParaContext;
+
+static UiParaContext ui_para;
 
 static float *UiPidEditor_Current(UiPidEditor *editor)
 {
@@ -84,6 +106,7 @@ void UiPidEditor_Init(UiPidEditor *editor)
     editor->ch2_zone = 0;
     editor->digit_position = 0;
     editor->dirty = 0;
+    editor->locked = 0;
     editor->result = UI_PID_RESULT_NONE;
 }
 
@@ -102,7 +125,32 @@ void UiPidEditor_Begin(UiPidEditor *editor, uint8_t dart_id, const Dart *dart)
     editor->ch2_zone = 0;
     editor->digit_position = 0;
     editor->dirty = 0;
+    editor->locked = 0;
     editor->result = UI_PID_RESULT_NONE;
+}
+
+void UiPidEditor_Lock(UiPidEditor *editor)
+{
+    if (editor == NULL) return;
+    editor->locked = 1;
+    editor->ch1_zone = 0;
+    editor->ch2_zone = 0;
+    editor->confirm_latched = 0;
+    editor->send_seen = 0;
+}
+
+void UiPidEditor_Sync(UiPidEditor *editor, const UiPidParams *params,
+                      UiPidResult result)
+{
+    if (editor == NULL || params == NULL) return;
+    editor->draft = *params;
+    editor->dirty = 0;
+    editor->confirm_latched = 0;
+    editor->send_seen = 0;
+    editor->ch1_zone = 0;
+    editor->ch2_zone = 0;
+    editor->locked = 0;
+    editor->result = result;
 }
 
 void UiPidEditor_Update(UiPidEditor *editor, const FSi6_RC_t *rc)
@@ -114,6 +162,11 @@ void UiPidEditor_Update(UiPidEditor *editor, const FSi6_RC_t *rc)
     int8_t zone = 0;
 
     if (editor == NULL || rc == NULL) return;
+    if (rc->SWD == SWITCH_DOWN) {
+        UiPidEditor_Lock(editor);
+        return;
+    }
+    editor->locked = 0;
     /* CH1 依次选择个位、十分位、百分位，只在越过阈值时切换。 */
     if (rc->ch1 > PID_DIGIT_HIGH) zone = 1;
     else if (rc->ch1 < PID_DIGIT_LOW) zone = -1;
@@ -176,19 +229,15 @@ void UiPidEditor_SelectNext(UiPidEditor *editor)
 
 uint8_t UiPidEditor_Commit(UiPidEditor *editor, Dart *dart)
 {
+    (void)dart;
     if (editor == NULL || dart == NULL || editor->confirm_latched == 0 ||
-        editor->dirty == 0) return 0;
-    if (Pid_SendParams(editor->dart_id, &editor->draft) != 0) {
+        editor->dirty == 0 || editor->locked != 0) return 0;
+    if (UiPara_StartWrite(editor->dart_id, &editor->draft) != 0) {
         editor->result = UI_PID_RESULT_FAILED;
         editor->confirm_latched = 0;
         return 0;
     }
-    dart->pid_kp = editor->draft.kp;
-    dart->pid_ki = editor->draft.ki;
-    dart->pid_kd = editor->draft.kd;
-    dart->accel_threshold = editor->draft.accel_threshold;
-    editor->dirty = 0;
-    editor->result = UI_PID_RESULT_SENT;
+    editor->result = UI_PID_RESULT_NONE;
     editor->confirm_latched = 0;
     return 1;
 }
@@ -224,66 +273,281 @@ static uint16_t Pid_EncodeValue(float value)
     return (uint16_t)(int16_t)scaled;
 }
 
-static uint8_t Pid_Xor(const uint8_t *data, uint16_t length)
-{
-    uint8_t crc = 0;
-    uint16_t i;
-
-    for (i = 0; i < length; ++i) crc ^= data[i];
-    return crc;
-}
-
-uint16_t Pid_PackParams(uint8_t dart_id, const UiPidParams *params,
-                        uint8_t *frame, uint16_t capacity)
+static uint16_t Pid_PackFrame(uint8_t command, uint8_t dart_id,
+                              const UiPidParams *params,
+                              uint8_t *frame, uint16_t capacity)
 {
     uint16_t kp;
     uint16_t ki;
     uint16_t kd;
     uint16_t accel;
 
-    if (params == NULL || frame == NULL || capacity < PID_FRAME_SIZE ||
+    if (params == NULL || frame == NULL || capacity < PID_TX_FRAME_SIZE ||
         dart_id >= DART_COUNT) return 0;
     kp = Pid_EncodeValue(params->kp);
     ki = Pid_EncodeValue(params->ki);
     kd = Pid_EncodeValue(params->kd);
     accel = Pid_EncodeValue(params->accel_threshold);
     frame[0] = PID_FRAME_HEAD;
-    frame[1] = PID_CMD_SET_PARAMS;
-    frame[2] = dart_id;
-    frame[3] = (uint8_t)(kp >> 8);
-    frame[4] = (uint8_t)kp;
-    frame[5] = (uint8_t)(ki >> 8);
-    frame[6] = (uint8_t)ki;
-    frame[7] = (uint8_t)(kd >> 8);
-    frame[8] = (uint8_t)kd;
-    frame[9] = (uint8_t)(accel >> 8);
-    frame[10] = (uint8_t)accel;
-    frame[11] = Pid_Xor(&frame[PID_XOR_OFFSET], PID_XOR_LENGTH);
-    frame[12] = PID_FRAME_TAIL;
-    return PID_FRAME_SIZE;
+    frame[1] = command;
+    frame[2] = (uint8_t)(kp >> 8);
+    frame[3] = (uint8_t)kp;
+    frame[4] = (uint8_t)(ki >> 8);
+    frame[5] = (uint8_t)ki;
+    frame[6] = (uint8_t)(kd >> 8);
+    frame[7] = (uint8_t)kd;
+    frame[8] = (uint8_t)(accel >> 8);
+    frame[9] = (uint8_t)accel;
+    frame[10] = PID_FRAME_TAIL;
+    return PID_TX_FRAME_SIZE;
+}
+
+uint16_t Pid_PackParams(uint8_t dart_id, const UiPidParams *params,
+                        uint8_t *frame, uint16_t capacity)
+{
+    return Pid_PackFrame(PID_CMD_SET_PARAMS, dart_id, params,
+                         frame, capacity);
 }
 
 uint8_t Dart_SetAddress(uint8_t dart_id)
 {
-    GPIO_PinState add0;
-    GPIO_PinState add1;
-
-    if (dart_id >= DART_COUNT) return 1;
-    /* ADD0 为低位，ADD1 为高位：Dart1=00、Dart2=01、Dart3=10、Dart4=11。 */
-    add0 = (dart_id & 1) != 0 ? GPIO_PIN_SET : GPIO_PIN_RESET;
-    add1 = (dart_id & 2) != 0 ? GPIO_PIN_SET : GPIO_PIN_RESET;
-    HAL_GPIO_WritePin(ADD0_GPIO_Port, ADD0_Pin, add0);
-    HAL_GPIO_WritePin(ADD1_GPIO_Port, ADD1_Pin, add1);
-    return 0;
+    return DartCharger_SelectUart(dart_id);
 }
 
 uint8_t Pid_SendParams(uint8_t dart_id, const UiPidParams *params)
 {
-    uint8_t frame[PID_FRAME_SIZE];
+    uint8_t frame[PID_TX_FRAME_SIZE];
     uint16_t length;
 
     if (Dart_SetAddress(dart_id) != 0) return 1;
     length = Pid_PackParams(dart_id, params, frame, sizeof(frame));
     if (length == 0) return 1;
     return HAL_UART_Transmit(&huart3, frame, length, PID_UART_TIMEOUT_MS) == HAL_OK ? 0 : 1;
+}
+
+static uint8_t Pid_SendRead(uint8_t dart_id)
+{
+    uint8_t frame[PID_TX_FRAME_SIZE];
+    UiPidParams empty = {0.0f, 0.0f, 0.0f, 0.0f};
+    uint16_t length;
+
+    if (Dart_SetAddress(dart_id) != 0) return 1;
+    length = Pid_PackFrame(PID_CMD_READ_PARAMS, dart_id, &empty,
+                           frame, sizeof(frame));
+    if (length == 0) return 1;
+    return HAL_UART_Transmit(&huart3, frame, length, PID_UART_TIMEOUT_MS) == HAL_OK ? 0 : 1;
+}
+
+static int32_t Pid_Quantize(float value)
+{
+    return (int32_t)(Pid_EncodeValue(value));
+}
+
+static float Pid_DecodeValue(uint8_t high, uint8_t low)
+{
+    int16_t scaled = (int16_t)(((uint16_t)high << 8) | low);
+    return (float)scaled / PID_VALUE_SCALE;
+}
+
+static void Pid_DecodeFrame(const uint8_t *frame, UiPidParams *params)
+{
+    if (frame == NULL || params == NULL) return;
+    params->kp = Pid_DecodeValue(frame[2], frame[3]);
+    params->ki = Pid_DecodeValue(frame[4], frame[5]);
+    params->kd = Pid_DecodeValue(frame[6], frame[7]);
+    params->accel_threshold = Pid_DecodeValue(frame[8], frame[9]);
+}
+
+static uint8_t Pid_ParamsEqual(const UiPidParams *left,
+                               const UiPidParams *right)
+{
+    if (left == NULL || right == NULL) return 0;
+    return Pid_Quantize(left->kp) == Pid_Quantize(right->kp) &&
+           Pid_Quantize(left->ki) == Pid_Quantize(right->ki) &&
+           Pid_Quantize(left->kd) == Pid_Quantize(right->kd) &&
+           Pid_Quantize(left->accel_threshold) ==
+           Pid_Quantize(right->accel_threshold);
+}
+
+static uint8_t UiPara_FrameValid(const uint8_t *frame)
+{
+    if (frame == NULL || frame[0] != PID_FRAME_HEAD ||
+        frame[PID_RX_FRAME_SIZE - 1] != PID_FRAME_TAIL) return 0;
+    return 1;
+}
+
+static void UiPara_RxByte(uint8_t byte)
+{
+    if (ui_para.assembling_length == 0) {
+        if (byte != PID_FRAME_HEAD) return;
+    }
+    if (ui_para.assembling_length < PID_RX_FRAME_SIZE) {
+        ui_para.assembling[ui_para.assembling_length++] = byte;
+    }
+    if (ui_para.assembling_length == PID_RX_FRAME_SIZE) {
+        if (UiPara_FrameValid(ui_para.assembling) != 0) {
+            memcpy((void *)ui_para.frame, ui_para.assembling, PID_RX_FRAME_SIZE);
+            ui_para.frame_ready = 1;
+        }
+        ui_para.assembling_length = 0;
+    }
+}
+
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
+{
+    if (huart != &huart3) return;
+    UiPara_RxByte(ui_para.rx_byte);
+    (void)HAL_UART_Receive_IT(&huart3, (uint8_t *)&ui_para.rx_byte, 1);
+}
+
+void UiPara_UartRestartReceive(void)
+{
+    ui_para.assembling_length = 0;
+    (void)HAL_UART_Receive_IT(&huart3, (uint8_t *)&ui_para.rx_byte, 1);
+}
+
+void UiPara_Init(void)
+{
+    memset(&ui_para, 0, sizeof(ui_para));
+    ui_para.dart_id = DART_COUNT;
+    ui_para.state = UI_PARA_IDLE;
+    UiPara_UartRestartReceive();
+}
+
+UiParaState UiPara_GetState(void)
+{
+    return ui_para.state;
+}
+
+uint8_t UiPara_GetDart(void)
+{
+    return ui_para.dart_id;
+}
+
+const char *UiPara_StateText(UiParaState state)
+{
+    switch (state) {
+    case UI_PARA_READING:   return "READ";
+    case UI_PARA_READY:     return "OK";
+    case UI_PARA_WRITING:   return "WR";
+    case UI_PARA_VERIFYING: return "VER";
+    case UI_PARA_ERROR:     return "FAIL";
+    case UI_PARA_IDLE:
+    default:                return "-";
+    }
+}
+
+static void UiPara_SetDeadline(void)
+{
+    ui_para.deadline = HAL_GetTick() + PID_RESPONSE_TIMEOUT_MS;
+}
+
+uint8_t UiPara_RequestRead(uint8_t dart_id)
+{
+    if (dart_id >= DART_COUNT) return 1;
+    ui_para.frame_ready = 0;
+    ui_para.assembling_length = 0;
+    if (Pid_SendRead(dart_id) != 0) {
+        ui_para.state = UI_PARA_ERROR;
+        ui_para.dart_id = dart_id;
+        return 1;
+    }
+    ui_para.dart_id = dart_id;
+    ui_para.retry_count = 0;
+    ui_para.latest_valid = 0;
+    ui_para.state = UI_PARA_READING;
+    UiPara_SetDeadline();
+    return 0;
+}
+
+uint8_t UiPara_StartWrite(uint8_t dart_id, const UiPidParams *params)
+{
+    if (dart_id >= DART_COUNT || params == NULL ||
+        ui_para.state != UI_PARA_READY || ui_para.dart_id != dart_id) return 1;
+    ui_para.frame_ready = 0;
+    ui_para.assembling_length = 0;
+    if (Pid_SendParams(dart_id, params) != 0) {
+        ui_para.state = UI_PARA_ERROR;
+        return 1;
+    }
+    ui_para.expected = *params;
+    ui_para.retry_count = 0;
+    ui_para.state = UI_PARA_WRITING;
+    UiPara_SetDeadline();
+    return 0;
+}
+
+uint8_t UiPara_TakeParams(uint8_t dart_id, UiPidParams *params)
+{
+    if (params == NULL || ui_para.latest_valid == 0 ||
+        ui_para.dart_id != dart_id) return 0;
+    *params = ui_para.latest;
+    ui_para.latest_valid = 0;
+    return 1;
+}
+
+static void UiPara_HandleFrame(void)
+{
+    uint8_t command;
+    UiPidParams received;
+
+    if (ui_para.frame_ready == 0) return;
+    ui_para.frame_ready = 0;
+    /* 应答归属当前通信目标，帧内不再携带飞镖地址。 */
+    command = ui_para.frame[1];
+    Pid_DecodeFrame(ui_para.frame, &received);
+    if (ui_para.state == UI_PARA_READING && command == PID_CMD_READ_PARAMS) {
+        ui_para.latest = received;
+        ui_para.latest_valid = 1;
+        ui_para.state = UI_PARA_READY;
+    } else if (ui_para.state == UI_PARA_WRITING &&
+               command == PID_CMD_SET_PARAMS) {
+        ui_para.state = UI_PARA_VERIFYING;
+        ui_para.retry_count = 0;
+        if (Pid_SendRead(ui_para.dart_id) != 0) {
+            ui_para.state = UI_PARA_ERROR;
+        } else {
+            UiPara_SetDeadline();
+        }
+    } else if (ui_para.state == UI_PARA_VERIFYING &&
+               command == PID_CMD_READ_PARAMS) {
+        if (Pid_ParamsEqual(&received, &ui_para.expected) != 0) {
+            ui_para.latest = received;
+            ui_para.latest_valid = 1;
+            ui_para.state = UI_PARA_READY;
+        } else {
+            ui_para.state = UI_PARA_ERROR;
+        }
+    }
+}
+
+static void UiPara_RetryOrFail(void)
+{
+    uint8_t result = 1;
+
+    if (ui_para.retry_count >= PID_MAX_RETRY) {
+        ui_para.state = UI_PARA_ERROR;
+        return;
+    }
+    ++ui_para.retry_count;
+    if (ui_para.state == UI_PARA_READING) {
+        result = Pid_SendRead(ui_para.dart_id);
+    } else if (ui_para.state == UI_PARA_WRITING) {
+        result = Pid_SendParams(ui_para.dart_id, &ui_para.expected);
+    } else if (ui_para.state == UI_PARA_VERIFYING) {
+        result = Pid_SendRead(ui_para.dart_id);
+    }
+    if (result != 0) ui_para.state = UI_PARA_ERROR;
+    else UiPara_SetDeadline();
+}
+
+void UiPara_Process(void)
+{
+    UiPara_HandleFrame();
+    if ((ui_para.state == UI_PARA_READING ||
+         ui_para.state == UI_PARA_WRITING ||
+         ui_para.state == UI_PARA_VERIFYING) &&
+        (int32_t)(HAL_GetTick() - ui_para.deadline) >= 0) {
+        UiPara_RetryOrFail();
+    }
 }
