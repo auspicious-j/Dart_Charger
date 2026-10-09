@@ -35,6 +35,5 @@ typedef enum {
 void ChargerAdc_ReadRaw(ChargerAdcChannel channel, uint32_t *raw);
 void ChargerAdc_ReadDartV(uint8_t index, float *voltage_v);
 void ChargerAdc_ReadVbusV(float *voltage_v);
-void ChargerAdc_Read5vV(float *voltage_v);
 
 #endif

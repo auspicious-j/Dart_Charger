@@ -20,6 +20,7 @@
 #include "main.h"
 #include "cmsis_os.h"
 #include "adc.h"
+#include "can.h"
 #include "dma.h"
 #include "i2c.h"
 #include "tim.h"
@@ -32,6 +33,7 @@
 #include "dart_charger.h"
 #include "charger_adc.h"
 #include "USER_RC.h"
+#include "bsp_can.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -102,15 +104,17 @@ int main(void)
   MX_USART1_UART_Init();
   MX_TIM2_Init();
   MX_USART3_UART_Init();
+  MX_CAN1_Init();
   /* USER CODE BEGIN 2 */
   // (void)ChargerAdc_Start();
+  CAN_Init();
   ssd1309_basic_init(SSD1309_INTERFACE_IIC, SSD1309_ADDR_SA0_0);
   DartCharger_Init();
   RC_Init();
-  HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_3);
-  __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_3, 640);
+  // HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_3);
+  // __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_3, 640);
   /* USER CODE END 2 */
-
+ 
   /* Call init function for freertos objects (in cmsis_os2.c) */
   MX_FREERTOS_Init();
 

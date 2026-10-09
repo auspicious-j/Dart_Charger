@@ -12,10 +12,8 @@ typedef enum {
 
 typedef struct {
     uint8_t selected_dart;
-    uint8_t candidate_dart;
     UiPage page;
     UiPage candidate_page;
-    uint8_t dart_stable_samples;
     uint8_t page_stable_samples;
     int8_t ch3_zone;
     UiPidEditor editor;

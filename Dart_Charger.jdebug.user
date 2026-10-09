@@ -1,21 +1,16 @@
 
 
-
-Breakpoint=/Users/auspicious/projects/STM32/Dart_Charger/Core/Src/main.c:98:3, State=BP_STATE_DISABLED
-Breakpoint=/Users/auspicious/projects/STM32/Dart_Charger/Core/Src/main.c:153:36, State=BP_STATE_DISABLED
-OpenDocument="tasks.c", FilePath="/Users/auspicious/projects/STM32/Dart_Charger/Middlewares/Third_Party/FreeRTOS/Source/tasks.c", Line=3637
 OpenDocument="startup_stm32f446xx.s", FilePath="/Users/auspicious/projects/STM32/Dart_Charger/startup_stm32f446xx.s", Line=48
-OpenDocument="freertos.c", FilePath="/Users/auspicious/projects/STM32/Dart_Charger/Core/Src/freertos.c", Line=174
-OpenDocument="USER_RC.c", FilePath="/Users/auspicious/projects/STM32/Dart_Charger/BSP/FS_i6/USER_RC.c", Line=13
-OpenDocument="charger_ui_navigation.c", FilePath="/Users/auspicious/projects/STM32/Dart_Charger/Application/Charger_ui/charger_ui_navigation.c", Line=0
-OpenDocument="main.c", FilePath="/Users/auspicious/projects/STM32/Dart_Charger/Core/Src/main.c", Line=62
-OpenDocument="charger_ui.c", FilePath="/Users/auspicious/projects/STM32/Dart_Charger/Application/Charger_ui/charger_ui.c", Line=6
+OpenDocument="bsp_can.c", FilePath="/Users/auspicious/projects/STM32/Dart_Charger/BSP/bsp_can/bsp_can.c", Line=20
+OpenDocument="User_B2B.c", FilePath="/Users/auspicious/projects/STM32/Dart_Charger/Application/User_B2B.c", Line=151
+OpenDocument="dart_charger.c", FilePath="/Users/auspicious/projects/STM32/Dart_Charger/Application/Dart_charger/dart_charger.c", Line=75
+OpenDocument="main.c", FilePath="/Users/auspicious/projects/STM32/Dart_Charger/Core/Src/main.c", Line=63
 OpenToolbar="Debug", Floating=0, x=0, y=0
-OpenWindow="Source Files", DockArea=LEFT, x=0, y=0, w=471, h=220, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
-OpenWindow="Disassembly", DockArea=RIGHT, x=0, y=0, w=514, h=217, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
-OpenWindow="Watched Data 1", DockArea=LEFT, x=0, y=1, w=471, h=465, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
-OpenWindow="Data Sampling", DockArea=RIGHT, x=0, y=2, w=514, h=181, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0, VisibleTab=0, UniformSampleSpacing=0
-OpenWindow="Timeline", DockArea=RIGHT, x=0, y=1, w=514, h=286, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=1, DataPaneShown=1, PowerPaneShown=0, CodePaneShown=0, PinCursor="Cursor Movable", TimePerDiv="1 ns / Div", TimeStampFormat="Time", DataGraphDrawAsPoints=0, DataGraphLegendShown=1, DataGraphUniformSampleSpacing=0, DataGraphLegendPosition="275;0", DataGraphShowNamesAtCursor=0, PowerGraphDrawAsPoints=0, PowerGraphLegendShown=0, PowerGraphAvgFilterTime=Off, PowerGraphAvgFilterLen=Off, PowerGraphUniformSampleSpacing=0, PowerGraphLegendPosition="341;0", CodeGraphLegendShown=0, CodeGraphLegendPosition="361;0"
+OpenWindow="Source Files", DockArea=LEFT, x=0, y=0, w=471, h=250, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
+OpenWindow="Disassembly", DockArea=RIGHT, x=0, y=0, w=514, h=226, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
+OpenWindow="Watched Data 1", DockArea=LEFT, x=0, y=1, w=471, h=464, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
+OpenWindow="Data Sampling", DockArea=RIGHT, x=0, y=2, w=514, h=206, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0, VisibleTab=0, UniformSampleSpacing=0
+OpenWindow="Timeline", DockArea=RIGHT, x=0, y=1, w=514, h=281, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=1, DataPaneShown=1, PowerPaneShown=0, CodePaneShown=0, PinCursor="Cursor Movable", TimePerDiv="1 ns / Div", TimeStampFormat="Time", DataGraphDrawAsPoints=0, DataGraphLegendShown=1, DataGraphUniformSampleSpacing=0, DataGraphLegendPosition="275;0", DataGraphShowNamesAtCursor=0, PowerGraphDrawAsPoints=0, PowerGraphLegendShown=0, PowerGraphAvgFilterTime=Off, PowerGraphAvgFilterLen=Off, PowerGraphUniformSampleSpacing=0, PowerGraphLegendPosition="311;0", CodeGraphLegendShown=0, CodeGraphLegendPosition="331;0"
 OpenWindow="Console", DockArea=BOTTOM, x=0, y=0, w=1710, h=212, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
 SmartViewPlugin="", Page="", Toolbar="Hidden", Window="SmartView 1"
 TableHeader="Source Files", SortCol="File", SortOrder="ASCENDING", VisibleCols=["File";"Status";"Size";"#Insts";"Path"], ColWidths=[438;116;100;116;866]
@@ -24,12 +19,13 @@ TableHeader="Data Sampling Setup", SortCol="Average", SortOrder="ASCENDING", Vis
 TableHeader="Power Sampling", SortCol="Index", SortOrder="ASCENDING", VisibleCols=["Index";"Time";"Ch 0"], ColWidths=[100;100;100]
 TableHeader="Watched Data 1", SortCol="Expression", SortOrder="ASCENDING", VisibleCols=["Expression";"Value";"Refresh"], ColWidths=[211;187;100]
 TableHeader="RegisterSelectionDialog", SortCol="None", SortOrder="ASCENDING", VisibleCols=[], ColWidths=[]
-TableHeader="TargetExceptionDialog", SortCol="Name", SortOrder="ASCENDING", VisibleCols=["Name";"Value";"Address";"Description"], ColWidths=[26;26;26;26]
-WatchedExpression="hi2c1", RefreshRate=1, Window=Watched Data 1
-WatchedExpression="oled_i2c_address", RefreshRate=1, Window=Watched Data 1
-WatchedExpression="RCC_CLOCKTYPE_SYSCLK", Window=Watched Data 1
+TableHeader="TargetExceptionDialog", SortCol="Name", SortOrder="ASCENDING", VisibleCols=["Name";"Value";"Address";"Description"], ColWidths=[27;27;27;26]
 WatchedExpression="Darts", RefreshRate=5, Window=Watched Data 1
-WatchedExpression="vbus_v", RefreshRate=1, Window=Watched Data 1
-WatchedExpression="rcInfo_FS_i6", RefreshRate=5, Window=Watched Data 1
-WatchedExpression="huart1", RefreshRate=5, Window=Watched Data 1
-WatchedExpression="usart1RxBuf", RefreshRate=1, Window=Watched Data 1
+WatchedExpression="usart3RxBuf", RefreshRate=5, Window=Watched Data 1
+WatchedExpression="motor_6020", RefreshRate=5, Window=Watched Data 1
+WatchedExpression="teeeeeest", RefreshRate=5, Window=Watched Data 1
+WatchedExpression="hcan1", RefreshRate=5, Window=Watched Data 1
+WatchedExpression="can_loopback_tx_count", RefreshRate=5, Window=Watched Data 1
+WatchedExpression="can_loopback_error_count", RefreshRate=5, Window=Watched Data 1
+WatchedExpression="can_loopback_pass_count", RefreshRate=5, Window=Watched Data 1
+WatchedExpression="test", RefreshRate=5, Window=Watched Data 1

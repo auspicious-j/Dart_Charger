@@ -25,6 +25,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "User_B2B.h"
 
 /* USER CODE END Includes */
 
@@ -49,7 +50,7 @@
 /* USER CODE END Variables */
 osThreadId defaultTaskHandle;
 osThreadId RC_TaskHandle;
-osThreadId Error_TaskHandle;
+osThreadId B2B_TaskHandle;
 osThreadId OLED_TaskHandle;
 osThreadId Charge_TaskHandle;
 
@@ -60,7 +61,7 @@ osThreadId Charge_TaskHandle;
 
 void StartDefaultTask(void const * argument);
 void OS_RcCallback(void const * argument);
-void OS_ErrorCallback(void const * argument);
+void OS_B2BCallback(void const * argument);
 void OS_OledCallback(void const * argument);
 void OS_ChargeCallback(void const * argument);
 
@@ -110,16 +111,16 @@ void MX_FREERTOS_Init(void) {
 
   /* Create the thread(s) */
   /* definition and creation of defaultTask */
-  osThreadDef(defaultTask, StartDefaultTask, osPriorityNormal, 0, 128);
+  osThreadDef(defaultTask, StartDefaultTask, osPriorityNormal, 0, 256);
   defaultTaskHandle = osThreadCreate(osThread(defaultTask), NULL);
 
   /* definition and creation of RC_Task */
   osThreadDef(RC_Task, OS_RcCallback, osPriorityNormal, 0, 256);
   RC_TaskHandle = osThreadCreate(osThread(RC_Task), NULL);
 
-  /* definition and creation of Error_Task */
-  osThreadDef(Error_Task, OS_ErrorCallback, osPriorityRealtime, 0, 128);
-  Error_TaskHandle = osThreadCreate(osThread(Error_Task), NULL);
+  /* definition and creation of B2B_Task */
+  osThreadDef(B2B_Task, OS_B2BCallback, osPriorityNormal, 0, 256);
+  B2B_TaskHandle = osThreadCreate(osThread(B2B_Task), NULL);
 
   /* definition and creation of OLED_Task */
   osThreadDef(OLED_Task, OS_OledCallback, osPriorityBelowNormal, 0, 2048);
@@ -171,22 +172,22 @@ __weak void OS_RcCallback(void const * argument)
   /* USER CODE END OS_RcCallback */
 }
 
-/* USER CODE BEGIN Header_OS_ErrorCallback */
+/* USER CODE BEGIN Header_OS_B2BCallback */
 /**
-* @brief Function implementing the Error_Task thread.
+* @brief Function implementing the B2B_Task thread.
 * @param argument: Not used
 * @retval None
 */
-/* USER CODE END Header_OS_ErrorCallback */
-__weak void OS_ErrorCallback(void const * argument)
+/* USER CODE END Header_OS_B2BCallback */
+__weak void OS_B2BCallback(void const * argument)
 {
-  /* USER CODE BEGIN OS_ErrorCallback */
+  /* USER CODE BEGIN OS_B2BCallback */
   /* Infinite loop */
   for(;;)
   {
     osDelay(1);
   }
-  /* USER CODE END OS_ErrorCallback */
+  /* USER CODE END OS_B2BCallback */
 }
 
 /* USER CODE BEGIN Header_OS_OledCallback */

@@ -134,7 +134,7 @@ void DartCharger_Update(void)
             Darts[i].charge_fault == 0 &&
             (HAL_GetTick() - Darts[i].detect_tick) >= DETECT_DELAY_MS &&
             vbus_v >= VBUS_PRESENT_V) {
-            (void)DartCharger_SelectUart(i);
+            /* UART 片选由板间通信任务负责，避免打断其他飞镖的应答。 */
             Darts[i].charging = 1;
             Darts[i].mos_enabled = 1;
             Darts[i].en_enabled = 1;

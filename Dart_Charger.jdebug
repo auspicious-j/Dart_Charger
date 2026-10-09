@@ -5,7 +5,7 @@
 **********************************************************************
 
 File          : 
-Created       : 25. Aug 2026 03:02
+Created       : 04. Oct 2026 16:42
 Ozone Version : V3.40j
 */
 
@@ -25,15 +25,14 @@ void OnProjectLoad (void) {
   Project.AddPathSubstitute ("/Users/auspicious/projects/STM32/Dart_Charger", "$(ProjectDir)");
   Project.AddPathSubstitute ("/users/auspicious/projects/stm32/dart_charger", "$(ProjectDir)");
   Project.SetDevice ("STM32F446RC");
-  Project.SetHostIF ("USB", "63728605");
+  Project.SetHostIF ("USB", "63728689");
   Project.SetTargetIF ("SWD");
-  Project.SetTIFSpeed ("2 MHz");
+  Project.SetTIFSpeed ("4 MHz");
   Project.AddSvdFile ("$(InstallDir)/Config/CPU/Cortex-M4F.svd");
   Project.AddSvdFile ("/Users/auspicious/Library/Application Support/stm32cube/packs/STMicroelectronics/stm32f4xx_dfp/1.2.0/SVD/STM32F446.svd");
   //
   // User settings
   //
-  Edit.SysVar (VAR_HSS_SPEED, FREQ_100_HZ);
   File.Open ("$(ProjectDir)/build/Debug/Dart_Charger.elf");
 }
 

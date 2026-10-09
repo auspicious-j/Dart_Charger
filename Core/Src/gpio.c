@@ -51,7 +51,8 @@ void MX_GPIO_Init(void)
   __HAL_RCC_GPIOD_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOC, EN_4_Pin|EN_3_Pin|ADD1_Pin|POWER_5V_EN_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOC, EN_4_Pin|EN_3_Pin|USART_EN_Pin|ADD1_Pin
+                          |POWER_5V_EN_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOB, EN_2_Pin|EN_1_Pin|POWER_EN2_Pin|POWER_EN3_Pin
@@ -63,8 +64,10 @@ void MX_GPIO_Init(void)
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(POWER_EN1_GPIO_Port, POWER_EN1_Pin, GPIO_PIN_RESET);
 
-  /*Configure GPIO pins : EN_4_Pin EN_3_Pin ADD1_Pin POWER_5V_EN_Pin */
-  GPIO_InitStruct.Pin = EN_4_Pin|EN_3_Pin|ADD1_Pin|POWER_5V_EN_Pin;
+  /*Configure GPIO pins : EN_4_Pin EN_3_Pin USART_EN_Pin ADD1_Pin
+                           POWER_5V_EN_Pin */
+  GPIO_InitStruct.Pin = EN_4_Pin|EN_3_Pin|USART_EN_Pin|ADD1_Pin
+                          |POWER_5V_EN_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;

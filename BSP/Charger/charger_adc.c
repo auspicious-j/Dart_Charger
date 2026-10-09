@@ -94,8 +94,3 @@ void ChargerAdc_ReadVbusV(float *voltage_v)
 {
     read_scaled(CHARGER_ADC_VBUS, CHARGER_BUS_DIVIDER_GAIN, voltage_v);
 }
-
-void ChargerAdc_Read5vV(float *voltage_v)
-{
-    read_scaled(CHARGER_ADC_5V, CHARGER_BUS_DIVIDER_GAIN, voltage_v);
-}

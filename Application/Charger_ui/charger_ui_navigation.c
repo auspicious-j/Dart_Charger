@@ -4,16 +4,13 @@
 #define UI_RC_SELECT_THRESHOLD     400   /* CH3 越过该值才触发一次选择。 */
 #define UI_RC_DART_HYSTERESIS      40    /* CH3 回中迟滞，抑制抖动。 */
 #define UI_NAV_STABLE_SAMPLES      2    /* 导航输入连续稳定的采样次数。 */
-#define UI_DART_COUNT              4    /* 导航模块支持的飞镖数量。 */
 
 void UiNavigation_Init(UiState *state)
 {
     if (state == NULL) return;
     state->selected_dart = 0;
-    state->candidate_dart = 0;
     state->page = UI_PAGE_OVERVIEW;
     state->candidate_page = UI_PAGE_OVERVIEW;
-    state->dart_stable_samples = 0;
     state->page_stable_samples = 0;
     state->ch3_zone = 0;
     UiPidEditor_Init(&state->editor);
@@ -40,7 +37,7 @@ void UiNavigation_Update(UiState *state, const FSi6_RC_t *rc)
     if (zone != 0 && state->ch3_zone == 0) {
         if (state->page == UI_PAGE_OVERVIEW) {
             if (zone > 0 && state->selected_dart > 0) --state->selected_dart;
-            if (zone < 0 && state->selected_dart < UI_DART_COUNT - 1) ++state->selected_dart;
+            if (zone < 0 && state->selected_dart < DART_COUNT - 1) ++state->selected_dart;
         } else if (rc->SWD != SWITCH_DOWN) {
             if (zone > 0) UiPidEditor_SelectPrevious(&state->editor);
             if (zone < 0) UiPidEditor_SelectNext(&state->editor);

@@ -26,6 +26,7 @@ typedef enum {
 typedef struct {
     Dart darts[DART_COUNT];
     FSi6_RC_t rc;
+    B2B_Status communication;
 } ChargerUiData;
 
 typedef struct {
@@ -52,6 +53,20 @@ static const char *Ui_DartStateText(UiDartState state)
     case UI_DART_ERROR:    return "ERR";
     case UI_DART_NONE:
     default:               return "NONE";
+    }
+}
+
+/* 通信状态的显示文本属于 UI，通信模块只提供状态枚举。 */
+static const char *Ui_CommunicationText(B2B_State state)
+{
+    switch (state) {
+    case B2B_READING:   return "READ";
+    case B2B_READY:     return "OK";
+    case B2B_WRITING:   return "WR";
+    case B2B_VERIFYING: return "VER";
+    case B2B_ERROR:     return "FAIL";
+    case B2B_IDLE:
+    default:           return "-";
     }
 }
 
@@ -101,10 +116,13 @@ static void Ui_CopyDataSnapshot(ChargerUiData *data)
     taskENTER_CRITICAL();
     memcpy(data->darts, Darts, sizeof(data->darts));
     memcpy(&data->rc, &rcInfo_FS_i6, sizeof(data->rc));
+    data->communication = B2B_Info;
+    B2B_Info.updated = 0;
     taskEXIT_CRITICAL();
 }
 
-static void Ui_RenderOverview(const ChargerUiData *data,const UiState *state,UiFrame *frame)
+static void Ui_RenderOverview(const ChargerUiData *data, const UiState *state,
+                              UiFrame *frame)
 {
     uint8_t i;
 
@@ -118,7 +136,25 @@ static void Ui_RenderOverview(const ChargerUiData *data,const UiState *state,UiF
     }
 }
 
-static void Ui_RenderDetail(const ChargerUiData *data,const UiState *state,UiFrame *frame)
+/* PID 单独占一行，统一处理数值格式化、选中标记与数字位闪烁。 */
+static void Ui_RenderParameterLine(char *line, const UiState *state,
+                                   UiPidParameter parameter, float value,
+                                   uint8_t blink_hide)
+{
+    char text[12];
+    uint8_t selected = state->editor_initialized != 0 &&
+                       state->editor.parameter == parameter;
+
+    Ui_FormatFixed2(text, sizeof(text), value);
+    if (selected != 0 && blink_hide != 0) {
+        Ui_HideDigit(text, state->editor.digit_position);
+    }
+    (void)snprintf(line, UI_LINE_LENGTH, "%c%s: %s",
+                   selected != 0 ? '*' : ' ', UiPidEditor_Name(parameter), text);
+}
+
+static void Ui_RenderDetail(const ChargerUiData *data, const UiState *state,
+                            UiFrame *frame)
 {
     const Dart *dart;
     char value[12];
@@ -128,20 +164,21 @@ static void Ui_RenderDetail(const ChargerUiData *data,const UiState *state,UiFra
 
     if (index >= DART_COUNT) index = 0;
     dart = &data->darts[index];
-    if (state->editor_initialized != 0 && data->rc.SWD != SWITCH_DOWN &&
+    if (state->editor_initialized != 0 && state->editor.locked == 0 &&
+        data->rc.SWD != SWITCH_DOWN &&
         ((HAL_GetTick() / UI_PID_BLINK_PERIOD) % 2) != 0) {
         blink_hide = 1;
     }
-    (void)snprintf(frame->lines[0], UI_LINE_LENGTH, "D%u %s %s-%s R:%s",
+    (void)snprintf(frame->lines[0], UI_LINE_LENGTH, "D%u %s %s %s%c%c",
                    (unsigned)(index + 1),
                    Ui_DartStateText(Ui_GetDartState(dart)),
-                   state->editor_initialized ? UiPidEditor_Name(state->editor.parameter) : "Kp",
                    state->editor_initialized ? Ui_DigitText(state->editor.digit_position) : "INT",
-                   data->rc.SWD == SWITCH_DOWN ? "LOCK" :
-                   UiPara_StateText(UiPara_GetState()));
+                   Ui_CommunicationText(data->communication.state),
+                   data->rc.SWD == SWITCH_DOWN ? 'L' : ' ',
+                   state->editor_initialized && state->editor.dirty ? '*' : ' ');
     Ui_FormatFixed2(value, sizeof(value), dart->voltage_v);
     Ui_FormatFixed2(accel, sizeof(accel),
-                    state->editor_initialized ? state->editor.draft.accel_threshold :
+                    state->editor_initialized ? state->editor.draft.Accel_threshold :
                                                  dart->accel_threshold);
     if (state->editor_initialized && data->rc.SWD != SWITCH_DOWN &&
         state->editor.parameter == UI_PID_ACCEL_THRESHOLD && blink_hide != 0) {
@@ -151,33 +188,15 @@ static void Ui_RenderDetail(const ChargerUiData *data,const UiState *state,UiFra
                    state->editor_initialized &&
                    state->editor.parameter == UI_PID_ACCEL_THRESHOLD ? '*' : ' ',
                    accel);
-    Ui_FormatFixed2(value, sizeof(value),
-                    state->editor_initialized ? state->editor.draft.kp : dart->pid_kp);
-    if (state->editor_initialized && data->rc.SWD != SWITCH_DOWN &&
-        state->editor.parameter == UI_PID_KP &&
-        blink_hide != 0) {
-        Ui_HideDigit(value, state->editor.digit_position);
-    }
-    (void)snprintf(frame->lines[2], UI_LINE_LENGTH, "%cKp: %s",
-                   state->editor_initialized && state->editor.parameter == UI_PID_KP ? '*' : ' ', value);
-    Ui_FormatFixed2(value, sizeof(value),
-                    state->editor_initialized ? state->editor.draft.ki : dart->pid_ki);
-    if (state->editor_initialized && data->rc.SWD != SWITCH_DOWN &&
-        state->editor.parameter == UI_PID_KI &&
-        blink_hide != 0) {
-        Ui_HideDigit(value, state->editor.digit_position);
-    }
-    (void)snprintf(frame->lines[3], UI_LINE_LENGTH, "%cKi: %s",
-                   state->editor_initialized && state->editor.parameter == UI_PID_KI ? '*' : ' ', value);
-    Ui_FormatFixed2(value, sizeof(value),
-                    state->editor_initialized ? state->editor.draft.kd : dart->pid_kd);
-    if (state->editor_initialized && data->rc.SWD != SWITCH_DOWN &&
-        state->editor.parameter == UI_PID_KD &&
-        blink_hide != 0) {
-        Ui_HideDigit(value, state->editor.digit_position);
-    }
-    (void)snprintf(frame->lines[4], UI_LINE_LENGTH, "%cKd: %s",
-                   state->editor_initialized && state->editor.parameter == UI_PID_KD ? '*' : ' ', value);
+    Ui_RenderParameterLine(frame->lines[2], state, UI_PID_KP,
+                           state->editor_initialized ? state->editor.draft.Kp : dart->pid_kp,
+                           blink_hide);
+    Ui_RenderParameterLine(frame->lines[3], state, UI_PID_KI,
+                           state->editor_initialized ? state->editor.draft.Ki : dart->pid_ki,
+                           blink_hide);
+    Ui_RenderParameterLine(frame->lines[4], state, UI_PID_KD,
+                           state->editor_initialized ? state->editor.draft.Kd : dart->pid_kd,
+                           blink_hide);
 }
 
 static void Ui_RenderPage(const ChargerUiData *data,
@@ -224,58 +243,58 @@ void ChargerUi_Init(void)
     have_last_frame = 0;
     swd_was_down = 0;
     UiNavigation_Init(&ui_state);
-    UiPara_Init();
 }
 
 void ChargerUi_Update(void)
 {
     ChargerUiData data;
-    UiPidParams synced;
     uint8_t selected;
-    uint8_t had_editor;
-    uint8_t had_dirty;
     uint8_t swd_down;
+    UiPage previous_page = ui_state.page;
 
     Ui_CopyDataSnapshot(&data);
     UiNavigation_Update(&ui_state, &data.rc);
-    UiPara_Process();
+    if (ui_state.selected_dart >= DART_COUNT) ui_state.selected_dart = 0;
     selected = ui_state.selected_dart;
     swd_down = data.rc.SWD == SWITCH_DOWN;
     if (ui_state.page == UI_PAGE_DETAIL) {
-        if (UiPara_GetDart() != selected || UiPara_GetState() == UI_PARA_IDLE ||
-            (!swd_down && swd_was_down)) {
-            (void)UiPara_RequestRead(selected);
-            ui_state.editor_initialized = 0;
-        }
-
-        if (UiPara_TakeParams(selected, &synced) != 0) {
-            had_editor = ui_state.editor_initialized;
-            had_dirty = had_editor != 0 ? ui_state.editor.dirty : 0;
-            taskENTER_CRITICAL();
-            Darts[selected].pid_kp = synced.kp;
-            Darts[selected].pid_ki = synced.ki;
-            Darts[selected].pid_kd = synced.kd;
-            Darts[selected].accel_threshold = synced.accel_threshold;
-            taskEXIT_CRITICAL();
-            data.darts[selected].pid_kp = synced.kp;
-            data.darts[selected].pid_ki = synced.ki;
-            data.darts[selected].pid_kd = synced.kd;
-            data.darts[selected].accel_threshold = synced.accel_threshold;
-            if (had_editor != 0) {
-                UiPidEditor_Sync(&ui_state.editor, &synced,
-                                 had_dirty != 0 ? UI_PID_RESULT_SENT :
-                                                  UI_PID_RESULT_NONE);
+        /* 遥控器进入详情或解除锁定时读取一次；失败后重新进入即可重试。 */
+        if (previous_page != UI_PAGE_DETAIL || data.communication.dart_id != selected ||
+            data.communication.state == B2B_IDLE || (!swd_down && swd_was_down)) {
+            if (B2B_Request(selected, B2B_CMD_READ, NULL) == 0) {
+                ui_state.editor_initialized = 0;
+                data.communication.state = B2B_READING;
+                data.communication.dart_id = selected;
+                data.communication.updated = 0;
             }
         }
 
-        if (ui_state.editor_initialized == 0 &&
-            UiPara_GetState() == UI_PARA_READY && !swd_down) {
-            UiPidEditor_Begin(&ui_state.editor, selected, &data.darts[selected]);
-            ui_state.editor_initialized = 1;
-        }
-        if (ui_state.editor_initialized != 0) {
-            UiPidEditor_Update(&ui_state.editor, &data.rc);
-            (void)UiPidEditor_Commit(&ui_state.editor, &data.darts[selected]);
+        if (data.communication.state == B2B_READY &&
+            data.communication.dart_id == selected) {
+            if (!ui_state.editor_initialized && !swd_down) {
+                UiPidEditor_Begin(&ui_state.editor, selected, &data.darts[selected]);
+                ui_state.editor.send_seen = data.rc.SWB == SWITCH_DOWN;
+                ui_state.editor_initialized = 1;
+            } else if (ui_state.editor_initialized && data.communication.updated) {
+                Dart_Para_t synced = {
+                    data.darts[selected].pid_kp,
+                    data.darts[selected].pid_ki,
+                    data.darts[selected].pid_kd,
+                    data.darts[selected].accel_threshold
+                };
+                UiPidEditor_Sync(&ui_state.editor, &synced);
+            }
+            if (ui_state.editor_initialized) {
+                UiPidEditor_Update(&ui_state.editor, &data.rc);
+                if (UiPidEditor_Commit(&ui_state.editor, &data.darts[selected])) {
+                    data.communication.state = B2B_WRITING;
+                    UiPidEditor_Lock(&ui_state.editor);
+                }
+            }
+        } else {
+            /* 通信期间停止编辑和闪烁，持续按住 SWB 不会重复发送。 */
+            UiPidEditor_Lock(&ui_state.editor);
+            ui_state.editor.send_seen = data.rc.SWB == SWITCH_DOWN;
         }
     } else {
         ui_state.editor_initialized = 0;

@@ -44,6 +44,8 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 
 # Add sources to executable
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
+    Application/User_B2B.c
+    BSP/bsp_can/bsp_can.c
     BSP/Charger/charger_adc.c
     BSP/SSD1309/driver_ssd1309_interface.c
     BSP/FS_i6/USER_RC.c
@@ -58,10 +60,12 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     BSP
+    BSP/bsp_can
     BSP/SSD1309
     BSP/Charger
     BSP/FS_i6
     UserDrivers/SSD1309
+    Application
     Application/Charger_ui
     Application/Dart_charger
 )
